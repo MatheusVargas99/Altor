@@ -70,6 +70,7 @@ export type CrForma =
   | 'BOLETO'
   | 'PIX'
   | 'TRANSFERENCIA'
+  | 'DINHEIRO'
   | 'FINANCIAMENTO_CAIXA'
   | 'OUTROS';
 export type CpForma = 'BOLETO' | 'PIX' | 'TRANSFERENCIA' | 'CARTAO' | 'DINHEIRO';
@@ -448,6 +449,7 @@ export const CR_FORMAS: CrForma[] = [
   'BOLETO',
   'PIX',
   'TRANSFERENCIA',
+  'DINHEIRO',
   'FINANCIAMENTO_CAIXA',
   'OUTROS',
 ];

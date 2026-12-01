@@ -43,7 +43,7 @@ create type cp_categoria       as enum (
 );
 create type cr_status          as enum ('ABERTO','PARCIAL','PAGO','ATRASADO','CANCELADO');
 create type cp_status          as enum ('ABERTO','PARCIAL','PAGO','ATRASADO','CANCELADO');
-create type cr_forma           as enum ('BOLETO','PIX','TRANSFERENCIA','FINANCIAMENTO_CAIXA','OUTROS');
+create type cr_forma           as enum ('BOLETO','PIX','TRANSFERENCIA','DINHEIRO','FINANCIAMENTO_CAIXA','OUTROS');
 create type cp_forma           as enum ('BOLETO','PIX','TRANSFERENCIA','CARTAO','DINHEIRO');
 create type cp_origem          as enum ('MANUAL','DDA','IMPORTACAO');
 
