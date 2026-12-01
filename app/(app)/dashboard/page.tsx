@@ -4,6 +4,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { ToggleValores, VALORES_OCULTOS_KEY } from '@/components/ui/ToggleValores';
 import { fmtBRL, valorEmAberto } from '@/lib/utils';
 import { DashboardCharts } from './DashboardCharts';
+import { agruparPorForma } from '@/lib/financeiro';
+import { hojeISO, menosDias } from '@/lib/periodo-relatorio';
 import type { ContaPagar, ContaReceber, Empreendimento } from '@/types/db';
 
 export const dynamic = 'force-dynamic';
@@ -207,6 +209,52 @@ export default async function DashboardPage({
     .filter((x) => x.valor > 0)
     .sort((a, b) => b.valor - a.valor);
 
+  // Pago/recebido por forma de pagamento: olha para trás (pagamentos já feitos)
+  // nos últimos N dias do período escolhido, ou tudo no "Total".
+  const hojeSP = hojeISO();
+  const inicioPago = per.dias !== null ? menosDias(hojeSP, per.dias) : null;
+  let cpFormaQuery = supabase
+    .from('contas_pagar')
+    .select('forma_pagamento, valor_pago')
+    .gt('valor_pago', 0)
+    .not('data_pagamento', 'is', null)
+    .neq('status', 'CANCELADO');
+  let crFormaQuery = supabase
+    .from('contas_receber')
+    .select('forma_recebimento, valor_pago')
+    .gt('valor_pago', 0)
+    .not('data_pagamento', 'is', null)
+    .neq('status', 'CANCELADO');
+  if (inicioPago) {
+    cpFormaQuery = cpFormaQuery.gte('data_pagamento', inicioPago).lte('data_pagamento', hojeSP);
+    crFormaQuery = crFormaQuery.gte('data_pagamento', inicioPago).lte('data_pagamento', hojeSP);
+  }
+  if (obraId) {
+    cpFormaQuery = cpFormaQuery.eq('empreendimento_id', obraId);
+    crFormaQuery = crFormaQuery.eq('empreendimento_id', obraId);
+  }
+  const [{ data: cpForma }, { data: crForma }] = await Promise.all([cpFormaQuery, crFormaQuery]);
+  const pagoPorForma = agruparPorForma(
+    ((cpForma ?? []) as { forma_pagamento: string | null; valor_pago: number }[]).map((r) => ({
+      forma: r.forma_pagamento,
+      valor_pago: r.valor_pago,
+    })),
+  );
+  const recebidoPorForma = agruparPorForma(
+    ((crForma ?? []) as { forma_recebimento: string | null; valor_pago: number }[]).map((r) => ({
+      forma: r.forma_recebimento,
+      valor_pago: r.valor_pago,
+    })),
+  );
+  const relFinanceiroHref = (() => {
+    const q = new URLSearchParams({
+      tipo: { semana: 'SEMANAL', quinzena: 'QUINZENAL', mes: 'MENSAL', total: 'TOTAL' }[periodo],
+    });
+    if (obraId) q.set('obra', obraId);
+    return `/relatorios/financeiro?${q.toString()}`;
+  })();
+  const rotuloPagos = per.dias !== null ? `últimos ${per.dias} dias` : 'todo o período';
+
   return (
     <div className="p-4 md:p-6 space-y-6">
       {/* Aplica o modo oculto antes da primeira pintura, evitando piscar os valores */}
@@ -352,6 +400,10 @@ export default async function DashboardPage({
           fluxo={fluxo}
           categorias={categorias}
           obras={obras}
+          pagoPorForma={pagoPorForma}
+          recebidoPorForma={recebidoPorForma}
+          rotuloPagos={rotuloPagos}
+          relFinanceiroHref={relFinanceiroHref}
           empreendimentos={empreendList.map((e) => ({ id: e.id, nome: e.codigo_curto ?? e.nome }))}
         />
       </div>

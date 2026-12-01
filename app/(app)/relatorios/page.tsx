@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RelatoriosClient, type TipoRelatorio, type CRRow, type CPRow, type CronoRow, type TarefaRow } from './RelatoriosClient';
 import type { Empreendimento } from '@/types/db';
+import { RelatoriosTabs } from './RelatoriosTabs';
 
 export const dynamic = 'force-dynamic';
 
@@ -115,6 +116,7 @@ export default async function RelatoriosPage({
         title="Relatórios"
         description="Relatórios da obra em PDF: financeiro e andamento do cronograma."
       />
+      <RelatoriosTabs ativa="obra" />
       <RelatoriosClient
         empreendimentos={obras}
         obraAtual={obraId}

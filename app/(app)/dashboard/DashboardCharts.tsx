@@ -16,7 +16,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import Link from 'next/link';
 import { fmtBRL } from '@/lib/utils';
+import { PizzaFormas } from '@/components/charts/PizzaFormas';
+import type { FatiaForma } from '@/lib/financeiro';
 
 // Stable colors for obras — each obra gets a fixed color by its index
 const OBRA_COLORS = [
@@ -83,11 +86,19 @@ export function DashboardCharts({
   fluxo,
   categorias,
   obras,
+  pagoPorForma,
+  recebidoPorForma,
+  rotuloPagos,
+  relFinanceiroHref,
   empreendimentos,
 }: {
   fluxo: { mes: string; receber: number; pagar: number }[];
   categorias: { nome: string; valor: number }[];
   obras: { id: string; nome: string; valor: number }[];
+  pagoPorForma: FatiaForma[];
+  recebidoPorForma: FatiaForma[];
+  rotuloPagos: string;
+  relFinanceiroHref: string;
   empreendimentos: { id: string; nome: string }[];
 }) {
   const telaGrande = useTelaGrande();
@@ -126,6 +137,31 @@ export function DashboardCharts({
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* Pizzas: pago e recebido por forma de pagamento */}
+      {[
+        { titulo: 'Pago por forma de pagamento', dados: pagoPorForma, cor: 'text-warn' },
+        { titulo: 'Recebido por forma de pagamento', dados: recebidoPorForma, cor: 'text-success' },
+      ].map((p) => (
+        <div key={p.titulo} className="card min-w-0 p-3 sm:p-4">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-sm text-text-dim">{p.titulo}</div>
+              <div className="text-[11px] text-text-dim">{rotuloPagos}</div>
+            </div>
+            <div className={`text-sm font-semibold tabular-nums ${p.cor}`}>
+              {fmtBRL(p.dados.reduce((s, d) => s + d.valor, 0))}
+            </div>
+          </div>
+          <PizzaFormas dados={p.dados} alturaClasse={ALTURA} />
+          <Link
+            href={relFinanceiroHref}
+            className="mt-1 inline-flex min-h-[36px] items-center text-xs text-info hover:underline md:min-h-0"
+          >
+            relatório financeiro →
+          </Link>
+        </div>
+      ))}
 
       {/* Pie: spending by obra with distinct colors */}
       <div className="card min-w-0 p-3 sm:p-4">
