@@ -20,33 +20,7 @@ import Link from 'next/link';
 import { fmtBRL } from '@/lib/utils';
 import { PizzaFormas } from '@/components/charts/PizzaFormas';
 import type { FatiaForma } from '@/lib/financeiro';
-
-// Stable colors for obras — each obra gets a fixed color by its index
-const OBRA_COLORS = [
-  '#C9A961',
-  '#3B82F6',
-  '#10B981',
-  '#F59E0B',
-  '#EF4444',
-  '#8B5CF6',
-  '#06B6D4',
-  '#F472B6',
-  '#84CC16',
-  '#94A3B8',
-];
-
-const CAT_COLORS = [
-  '#EF4444',
-  '#F59E0B',
-  '#8B5CF6',
-  '#06B6D4',
-  '#F472B6',
-  '#84CC16',
-  '#C9A961',
-  '#3B82F6',
-  '#10B981',
-  '#94A3B8',
-];
+import { CAT_COLORS, OBRA_COLORS } from '@/lib/cores-graficos';
 
 // Eixo Y curto ("12k", "1,2M") para não roubar largura no celular
 const fmtCurto = (v: number) => {

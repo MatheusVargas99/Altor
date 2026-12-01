@@ -4,6 +4,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { ToggleValores, VALORES_OCULTOS_KEY } from '@/components/ui/ToggleValores';
 import { fmtBRL, valorEmAberto } from '@/lib/utils';
 import { DashboardCharts } from './DashboardCharts';
+import { DashboardPdfButton } from './DashboardPdfButton';
+import { CAT_COLORS, OBRA_COLORS } from '@/lib/cores-graficos';
 import { agruparPorForma } from '@/lib/financeiro';
 import { hojeISO, menosDias } from '@/lib/periodo-relatorio';
 import type { ContaPagar, ContaReceber, Empreendimento } from '@/types/db';
@@ -255,6 +257,41 @@ export default async function DashboardPage({
   })();
   const rotuloPagos = per.dias !== null ? `últimos ${per.dias} dias` : 'todo o período';
 
+  const fmtMesAno = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  const corObra = new Map(empreendList.map((e, i) => [e.id, OBRA_COLORS[i % OBRA_COLORS.length]]));
+  const obraSel = obraId ? empreendList.find((e) => e.id === obraId) : null;
+  const dadosPdf = {
+    obraNome: obraSel ? obraSel.nome : null,
+    periodoLabel: per.label,
+    periodoTexto: fimPeriodoStr
+      ? `vencimentos de hoje até ${fimPeriodoStr.split('-').reverse().join('/')}`
+      : 'todos os vencimentos a partir de hoje',
+    sufixo: per.sufixo,
+    rotuloPagos,
+    janelaCategorias: `vencimentos de ${fmtMesAno(inicio6m)} a ${fmtMesAno(fim6m)}`,
+    kpis: {
+      empreendAtivos,
+      aReceber: aReceber30,
+      aPagar: aPagar30,
+      saldoPrevisto: saldo30,
+      totalRecebido,
+      totalPago,
+      saldoCaixa,
+      saldoTotalPrevisto,
+      atrasadoCR,
+      atrasadoCP,
+    },
+    fluxo,
+    pagoPorForma,
+    recebidoPorForma,
+    obras: obras.map((o) => ({ nome: o.nome, valor: o.valor, cor: corObra.get(o.id) ?? OBRA_COLORS[0] })),
+    categorias: categorias.map((c, i) => ({
+      nome: c.nome.replaceAll('_', ' '),
+      valor: c.valor,
+      cor: CAT_COLORS[i % CAT_COLORS.length],
+    })),
+  };
+
   return (
     <div className="p-4 md:p-6 space-y-6">
       {/* Aplica o modo oculto antes da primeira pintura, evitando piscar os valores */}
@@ -266,7 +303,12 @@ export default async function DashboardPage({
       <PageHeader
         title="Dashboard"
         description="Visão geral físico-financeira."
-        actions={<ToggleValores />}
+        actions={
+          <div className="flex items-center gap-2">
+            <DashboardPdfButton dados={dadosPdf} />
+            <ToggleValores />
+          </div>
+        }
       />
 
       {/* Obra filter */}

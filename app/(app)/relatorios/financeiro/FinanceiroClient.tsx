@@ -13,6 +13,7 @@ import {
   type FormaKey,
 } from '@/lib/financeiro';
 import type { TipoRelatorio } from '@/lib/periodo-relatorio';
+import { abrirImpressao, donutSvg, esc } from '@/lib/pdf';
 
 export type Movimento = 'SAIDAS' | 'ENTRADAS' | 'TODOS';
 
@@ -58,20 +59,6 @@ function fmtDate(d: string | null) {
 const fmtPct = (v: number, total: number) =>
   `${total > 0 ? ((v / total) * 100).toFixed(1).replace('.', ',') : '0,0'}%`;
 
-function esc(v: string | null | undefined) {
-  return (v ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
-
-function ehCelularOuTablet() {
-  const ua = navigator.userAgent;
-  if (/iPad|iPhone|iPod|Android/i.test(ua)) return true;
-  return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
-}
-
 function primeiroDiaMes(iso: string, deslocamento = 0) {
   const [y, m] = iso.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1 + deslocamento, 1)).toISOString().slice(0, 10);
@@ -80,29 +67,6 @@ function primeiroDiaMes(iso: string, deslocamento = 0) {
 function ultimoDiaMes(iso: string, deslocamento = 0) {
   const [y, m] = iso.split('-').map(Number);
   return new Date(Date.UTC(y, m + deslocamento, 0)).toISOString().slice(0, 10);
-}
-
-/** Pizza em SVG puro para o PDF (o Recharts não entra no HTML impresso). */
-function pizzaSvg(fatias: FatiaForma[], tamanho = 170) {
-  const total = fatias.reduce((s, f) => s + f.valor, 0);
-  const r = tamanho / 2;
-  const ri = r * 0.5;
-  if (total <= 0) return '';
-  if (fatias.length === 1) {
-    const cor = FORMA_COR[fatias[0].forma];
-    return `<svg width="${tamanho}" height="${tamanho}" viewBox="0 0 ${tamanho} ${tamanho}"><circle cx="${r}" cy="${r}" r="${(r + ri) / 2}" fill="none" stroke="${cor}" stroke-width="${r - ri}"/></svg>`;
-  }
-  let ang = -Math.PI / 2;
-  const ponto = (raio: number, a: number) => `${(r + raio * Math.cos(a)).toFixed(2)} ${(r + raio * Math.sin(a)).toFixed(2)}`;
-  const paths = fatias.map((f) => {
-    const delta = (f.valor / total) * Math.PI * 2;
-    const a0 = ang;
-    const a1 = ang + delta;
-    ang = a1;
-    const grande = delta > Math.PI ? 1 : 0;
-    return `<path d="M ${ponto(r, a0)} A ${r} ${r} 0 ${grande} 1 ${ponto(r, a1)} L ${ponto(ri, a1)} A ${ri} ${ri} 0 ${grande} 0 ${ponto(ri, a0)} Z" fill="${FORMA_COR[f.forma]}" stroke="#fff" stroke-width="1.5"/>`;
-  });
-  return `<svg width="${tamanho}" height="${tamanho}" viewBox="0 0 ${tamanho} ${tamanho}">${paths.join('')}</svg>`;
 }
 
 export function FinanceiroClient({
@@ -252,7 +216,7 @@ export function FinanceiroClient({
         ${fatias.length === 0
           ? '<div style="color:#888;font-style:italic;padding:24px 0">Nenhum lançamento.</div>'
           : `<div style="display:flex;align-items:center;gap:18px">
-          ${pizzaSvg(fatias)}
+          ${donutSvg(fatias.map((f) => ({ valor: f.valor, cor: FORMA_COR[f.forma] })))}
           <table class="legend">
             ${fatias.map((f) => `<tr>
               <td><span class="dot" style="background:${FORMA_COR[f.forma]}"></span>${esc(f.nome)}</td>
@@ -360,11 +324,7 @@ export function FinanceiroClient({
   .footer { margin-top: 32px; padding: 16px 36px; border-top: 1px solid #e0d8cc; display: flex; justify-content: space-between; align-items: center; }
   .footer-brand { font-family: Georgia, serif; font-size: 10px; letter-spacing: 3px; color: #B8923A; text-transform: uppercase; }
   .footer-meta { font-size: 10px; color: #aaa; text-align: right; }
-  .mobile-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 16px; padding: 20px 36px; background: #F5F1E8; border-bottom: 1px solid #e0d8cc; }
-  .mobile-bar button { flex: 1; font: 600 40px Arial, sans-serif; padding: 28px 16px; border-radius: 10px; border: 2px solid #B8923A; background: #fff; color: #0A0A0A; }
-  .mobile-bar button.primary { background: #B8923A; }
   @media print {
-    .mobile-bar { display: none !important; }
     body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>
@@ -425,37 +385,7 @@ __MOBILE_BAR__
 </body>
 </html>`;
 
-    if (ehCelularOuTablet()) {
-      const barra = `<div class="mobile-bar">
-  <button type="button" onclick="window.close()">Fechar</button>
-  <button type="button" class="primary" onclick="window.print()">Imprimir / Salvar PDF</button>
-</div>
-<script>(function(){var ok=false;function p(){if(ok)return;ok=true;setTimeout(function(){window.print()},400)}window.addEventListener('load',p);setTimeout(p,1500)})()</script>`;
-      const w = window.open('', '_blank');
-      if (w) {
-        w.document.open();
-        w.document.write(html.replace('__MOBILE_BAR__', barra));
-        w.document.close();
-        return;
-      }
-    }
-
-    const existing = document.getElementById('__pdf_iframe__');
-    if (existing) existing.remove();
-    const iframe = document.createElement('iframe');
-    iframe.id = '__pdf_iframe__';
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.cssText = 'position:fixed;top:0;left:-10000px;width:900px;height:1200px;border:0;';
-    document.body.appendChild(iframe);
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc) return;
-    doc.open();
-    doc.write(html.replace('__MOBILE_BAR__', ''));
-    doc.close();
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    }, 400);
+    abrirImpressao(html);
   };
 
   const periodoInvalido = !de || !ate || de > ate;
